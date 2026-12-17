@@ -1,0 +1,14 @@
+name: domain-check
+on: workflow_dispatch
+permissions: { pages: write, contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "== https"; curl -sS -o /dev/null -w "%{http_code} %{ssl_verify_result}\n" https://open.manifestormind.com/ || echo https-fail
+          echo "== http"; curl -sS -o /dev/null -w "%{http_code} %{redirect_url}\n" http://open.manifestormind.com/ || true
+          echo "== cert"; echo | openssl s_client -connect open.manifestormind.com:443 -servername open.manifestormind.com 2>/dev/null | openssl x509 -noout -subject -issuer -enddate || true
+          echo "== pages"; gh api repos/${{ github.repository }}/pages --jq '{status,https_enforced,https_certificate}' || true
+          gh api -X PUT repos/${{ github.repository }}/pages -F https_enforced=true && echo enforced || echo enforce-failed
+        env: { GH_TOKEN: "${{ github.token }}" }
